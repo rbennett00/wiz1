@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
-import { generator } from '../src/level-up.mjs'
+import { generator, levelStats } from '../src/level-up.mjs'
 
 // Interpret only the straight-line 8086 handler from this build. The original
 // buffer is never modified. Ignore flags and DX, which the handler never reads.
@@ -69,8 +69,8 @@ function handler(image, candidate) {
 
 const disk = readFileSync('Game Executables/WIZ1.DSK')
 const image = disk.subarray(396 * 512, 428 * 512)
-function measure(candidate) {
-  const modulus = 130
+const attributes = ['Strength', 'IQ', 'Piety', 'Vitality', 'Agility', 'Luck']
+function measure(candidate, modulus = 130) {
   const machine = handler(image, candidate)
   const model = generator(candidate)
   const rolls = Array.from({ length: 65536 }, () => {
@@ -79,18 +79,21 @@ function measure(candidate) {
     return roll
   })
   machine.checkCycle()
-  // Sample one attribute below 18 from every starting phase. The second
-  // number only counts if the first passed the change gate.
-  let losses = 0
-  for (let i = 0; i < rolls.length; i++) {
-    if (rolls[i] % 4 !== 0 && rolls[(i + 1) % rolls.length] % modulus < 18) losses++
+  const initial = attributes.map(() => 10)
+  const losses = attributes.map(() => 0)
+  for (let start = 0; start < rolls.length; start++) {
+    let phase = start
+    const stats = levelStats(initial, 18 * 52, () => rolls[phase++ % rolls.length], modulus)
+    stats.forEach((value, i) => {
+      if (value < initial[i]) losses[i]++
+    })
   }
   return {
-    mode: candidate ? 'Global XOR experiment' : 'Original',
+    mode: candidate ? 'Global XOR experiment' : modulus === 255 ? 'Level-up only' : 'Original',
     distinct: new Set(rolls).size, residues: new Set(rolls.map(x => x % modulus)).size,
-    losses, phases: rolls.length, percent: (losses * 100 / rolls.length).toFixed(2)
+    ...Object.fromEntries(attributes.map((name, i) => [name, (losses[i] * 100 / rolls.length).toFixed(2) + '%']))
   }
 }
 
-console.log('Age 18, one stat below 18, fixed initial state, no intervening input.')
-console.table([measure(false), measure(true)])
+console.log('Loss rates at age 18, all stats starting at 10, 65,536 starting phases, no intervening input.')
+console.table([measure(false), measure(false, 255), measure(true)])

@@ -1,9 +1,9 @@
 // CASTLE #37. A return of null means #39 exits before the packed stat is stored.
-export function levelStats(stats, ageWeeks, random) {
+export function levelStats(stats, ageWeeks, random, ageModulus = 130) {
   const result = stats.slice()
   for (let i = 0; i < 6; i++) {
     if (random() % 4 === 0) continue
-    if (random() % 130 < Math.trunc(ageWeeks / 52)) {
+    if (random() % ageModulus < Math.trunc(ageWeeks / 52)) {
       // The p-machine evaluates both operands of LAND, even below 18.
       const protectionRoll = random() % 6
       if (result[i] === 18 && protectionRoll !== 4) continue

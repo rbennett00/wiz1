@@ -6,6 +6,9 @@ The level-up rule allows occasional losses. The IBM PC random-number
 routine discards most of the value it computes, making low rolls unusually
 common. This affects the age test even when the character record is valid.
 
+The [level-up fix](../patches/level-up/) changes only the local age roll.
+The shared generator experiment below is included for comparison.
+
 In the local source tree, see `work/pcode/16-CASTLE.pasm` at 0xDF22 and
 `work/pascal/CASTLE/attributes.pas` for a first semantic reconstruction.
 The Pascal fragment uses descriptive helper names and needs the surrounding
@@ -47,13 +50,24 @@ Run `node tools/level-up.mjs`. The harness interprets the handler's 8086
 instructions and compares every return value with the independent arithmetic
 model. It starts from the four on-disk state words, takes 65,536 consecutive
 draws without input or timing changes, and confirms that the state repeats.
-It evaluates a single stat below 18 at age 18 starting at each phase, including
-the initial skip check. Repeated phases are counted.
+At every starting phase it simulates one complete level-up at age 18, with
+all six stats starting at 10. Repeated phases are counted. A skip consumes
+one draw, a gain takes two and a loss takes three. Each stat therefore starts
+where the preceding one left off. Correlations between draws cause the
+rates to differ slightly by position.
 
-| Variant | Distinct words | Different remainders | Losses / 65,536 | Loss rate |
-| --- | ---: | ---: | ---: | ---: |
-| As shipped | 128 | 44 | 22,336 | 34.08% |
-| Return the mixture | 3,810 | 130 | 6,768 | 10.33% |
+| Stat | Original loss rate | Level-up fix | Shared generator experiment |
+| --- | ---: | ---: | ---: |
+| Strength | 34.08% | 10.62% | 10.33% |
+| IQ | 35.47% | 10.42% | 10.42% |
+| Piety | 36.99% | 11.87% | 10.11% |
+| Vitality | 37.08% | 11.33% | 10.28% |
+| Agility | 36.91% | 10.99% | 10.33% |
+| Luck | 36.43% | 11.21% | 10.38% |
+
+The [regression tests](../tests/patch-level-up.test.mjs) also repeat the
+comparison at the stat cap of 18, checking that each attribute can still
+lose a point and none can exceed the cap.
 
 Independent uniform draws would give 3/4 × 18/130, about 10.38%. Actual
 gameplay can perturb the state through input and timing. These numbers
