@@ -6,13 +6,48 @@ started at 10. Their individual loss rates fell from 34.08–37.08% to
 
 ## Apply or undo
 
-Close the game and back up your saves. From the repository root with
-Node.js 22 and the original files in `Game Executables/`, run
-`node patches/level-up/patch-level-up.mjs`. Play from `build/level-up/`.
-To restore the original rule with your latest progress, run
-`node patches/level-up/patch-level-up.mjs --undo` and play from
-`build/restored/`. Both commands require a new destination. For custom
-paths see the [player instructions](level-up-readme.txt).
+These steps are for the MS-DOS game on Windows. You'll need [Node.js](https://nodejs.org/) 22 or later and your own IBM PC copy of Wizardry I. The patcher creates a new playable copy and leaves the files you give it unchanged.
+
+### Set up once
+
+1. Close the game and your DOS emulator. Back up your save (`SAVE1.DSK`).
+2. Create a folder called `Wizardry Patch` on your desktop. Copy your game folder into it and rename the copied folder `Wiz1-1`. Open `Wiz1-1` and check that you can see `WIZ1.COM`, `WIZ1.DSK` and your existing `SAVE1.DSK` together.
+3. Open [patch-level-up.mjs](https://github.com/rbennett00/wiz1/blob/main/patches/level-up/patch-level-up.mjs) on GitHub. Click **Download raw file** and put the downloaded file in `Wizardry Patch`, beside the `Wiz1-1` folder.
+
+Your folder should look like this.
+
+```text
+Wizardry Patch
+├── patch-level-up.mjs
+└── Wiz1-1
+    ├── WIZ1.COM
+    ├── WIZ1.DSK
+    └── SAVE1.DSK
+```
+
+Other game files are fine. Leave `WizFixed` and `WizRestored` for the patcher to create. It stops if the destination folder already exists, even if it's empty.
+
+### Apply the fix
+
+1. In File Explorer, open **Wizardry Patch**. Click the address bar, type `powershell` and press Enter.
+2. Paste this command into PowerShell and press Enter.
+
+   ```powershell
+   node .\patch-level-up.mjs .\Wiz1-1 .\WizFixed
+   ```
+
+3. Wait for **Patched and verified**. In your usual DOS emulator, run `WIZ1.COM` from **Wizardry Patch\WizFixed**. Keep playing from this folder so your progress stays in one place.
+
+### Undo the fix and keep your progress
+
+1. Close the game and emulator. Back up the latest `SAVE1.DSK` from **WizFixed**.
+2. Open PowerShell in **Wizardry Patch** again, just as you did above. Run this command.
+
+   ```powershell
+   node .\patch-level-up.mjs --undo .\WizFixed .\WizRestored
+   ```
+
+3. Wait for **Restored and verified**. From now on, run `WIZ1.COM` from **Wizardry Patch\WizRestored**. Your characters keep their current stats and progress. Future level-ups use the original rule.
 
 ## Implementation
 
