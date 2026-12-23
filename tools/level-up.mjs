@@ -69,8 +69,7 @@ function handler(image, candidate) {
 
 const disk = readFileSync('Game Executables/WIZ1.DSK')
 const image = disk.subarray(396 * 512, 428 * 512)
-function measure(candidate) {
-  const modulus = 130
+function measure(candidate, modulus = 130) {
   const machine = handler(image, candidate)
   const model = generator(candidate)
   const rolls = Array.from({ length: 65536 }, () => {
@@ -86,11 +85,11 @@ function measure(candidate) {
     if (rolls[i] % 4 !== 0 && rolls[(i + 1) % rolls.length] % modulus < 18) losses++
   }
   return {
-    mode: candidate ? 'Global XOR experiment' : 'Original',
+    mode: candidate ? 'Global XOR experiment' : modulus === 255 ? 'Level-up only' : 'Original',
     distinct: new Set(rolls).size, residues: new Set(rolls.map(x => x % modulus)).size,
     losses, phases: rolls.length, percent: (losses * 100 / rolls.length).toFixed(2)
   }
 }
 
 console.log('Age 18, one stat below 18, fixed initial state, no intervening input.')
-console.table([measure(false), measure(true)])
+console.table([measure(false), measure(false, 255), measure(true)])

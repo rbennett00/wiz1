@@ -6,6 +6,9 @@ The level-up rule allows occasional losses. The IBM PC random-number
 routine discards most of the value it computes, making low rolls unusually
 common. This affects the age test even when the character record is valid.
 
+The [level-up fix](../patches/level-up/) changes only the local age roll.
+The shared generator experiment below is included for comparison.
+
 In the local source tree, see `work/pcode/16-CASTLE.pasm` at 0xDF22 and
 `work/pascal/CASTLE/attributes.pas` for a first semantic reconstruction.
 The Pascal fragment uses descriptive helper names and needs the surrounding
@@ -53,6 +56,7 @@ the initial skip check. Repeated phases are counted.
 | Variant | Distinct words | Different remainders | Losses / 65,536 | Loss rate |
 | --- | ---: | ---: | ---: | ---: |
 | As shipped | 128 | 44 | 22,336 | 34.08% |
+| Level-up only (mod 255) | 128 | 128 | 6,960 | 10.62% |
 | Return the mixture | 3,810 | 130 | 6,768 | 10.33% |
 
 Independent uniform draws would give 3/4 × 18/130, about 10.38%. Actual

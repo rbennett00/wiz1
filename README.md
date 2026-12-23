@@ -8,6 +8,12 @@ recovery is underway.
 See the [level-up investigation](docs/level-up.md), [character format](docs/roster.md)
 and [disk layout and research plan](docs/disk-layout.md).
 
+## Available fixes
+
+| Fix | Scope | Instructions |
+| --- | --- | --- |
+| [Level-up stat loss v0.1](patches/level-up/) | Correct the age roll in CASTLE 37. Other uses of the random generator stay unchanged. | [Apply and undo](patches/level-up/level-up-readme.txt) |
+
 ## Project layout
 
 | Directory | Contents |
