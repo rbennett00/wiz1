@@ -59,5 +59,32 @@ For the normal patch test, a level 1 fighter in the emulator's temporary
 save received 1,100 EP and an age of 18. After a free stay at the inn,
 the fighter reached level 2 with 9 HP. After returning the fighter to the
 tavern, leaving the game and restarting, the displayed stats matched the
-save. Undo retained the new level, EP and HP. The test used an existing
-scenario disk. Creating a brand-new scenario disk remains untested.
+save. Undo retained the new level, EP and HP.
+
+### Fresh scenario disks
+
+Use the optional [DOSBox check](../../tools/check-fresh-scenario.mjs) from
+the repository root with the original game files present. Its emulator is
+installed under the ignored `work/` directory. Allow about 40 seconds.
+
+```sh
+npm install --prefix work/emutest --no-save --ignore-scripts emulators@8.5.3
+node tools/check-fresh-scenario.mjs
+```
+
+The loader requires a writable `SAVE1.DSK` to reach the title screen. The
+test mounts a blank 640 KiB buffer for each **Make Scenario Disk** run.
+Never confirm this operation on a save you want to keep. The standalone
+patcher still expects an initialized, matching save.
+
+The stock and patched runs produced identical starter rosters. After the
+same startup sequence, the only disk differences were the age operand in
+the active code at `0xDF4F` and the game's additional copy at `0x98F4F`.
+The check also applies and reverses the patch on a fresh stock scenario.
+
+On a fresh patched scenario, the test gives the first starter fighter
+1,100 EP and sets age to 18 in memory. It checks the level increase at
+the inn, returns the fighter to the tavern, quits, restarts and checks
+progress again after undo. Rollback restores the active code and leaves
+the extra copy untouched. Separate diagnostic runs forced the loss branch
+in each copy in turn. Only the primary copy controlled the level-up.
