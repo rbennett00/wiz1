@@ -1,0 +1,18 @@
+# Keep original media, saves and local analysis out of the public project.
+/Game Executables/
+/work/
+/build/
+*.[dD][sS][kK]
+*.[iI][mM][gG]
+*.[cC][oO][mM]
+*.[eE][xX][oO]
+*.pasm
+SYSTEM.PASCAL
+SYSTEM.INTERP
+SCENARIO.DATA
+*.zip
+
+# Local tooling
+node_modules/
+Thumbs.db
+.DS_Store

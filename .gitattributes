@@ -1,0 +1,12 @@
+* text=auto
+*.md text eol=lf
+*.mjs text eol=lf
+*.yml text eol=lf
+*.txt text eol=lf
+*.ps1 text eol=lf
+*.bat text eol=crlf
+*.dsk binary
+*.DSK binary
+*.COM binary
+*.bps binary
+*.ips binary
