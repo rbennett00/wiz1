@@ -16,26 +16,48 @@ test('matching the age operand alone cannot authorize an unknown disk', () => {
   assert.equal(save.readUInt16LE(0xdf4f), 130)
 })
 
-test('narrow age roll spreads all 128 possible words and preserves the skip gate', () => {
+test('narrow age roll spreads all 128 possible words', () => {
   for (let hi = 0; hi < 8; hi++) {
     for (let lo = 0; lo < 16; lo++) {
       assert.equal((4096 * hi + lo) % 255, 16 * hi + lo)
     }
   }
-  const rolls = Array.from({ length: 65536 }, generator())
-  for (const [modulus, expectedLosses] of [[130, 22336], [255, 6960]]) {
-    let lost = 0
-    let skipped = 0
-    for (let i = 0; i < rolls.length; i++) {
-      let phase = i
-      const next = () => rolls[phase++ % rolls.length]
-      const stats = levelStats([10, 10, 10, 10, 10, 10], 18 * 52, next, modulus)
-      if (stats[0] === 9) lost++
-      if (stats[0] === 10) skipped++
+})
+
+// CASTLE 37 consumes one continuous stream across all six attributes.
+// Count each position separately in strength, IQ, piety, vitality, agility, luck order.
+const rolls = Array.from({ length: 65536 }, generator())
+function outcomes(value, modulus) {
+  const initial = Array(6).fill(value)
+  const lost = Array(6).fill(0)
+  const gained = Array(6).fill(0)
+  for (let start = 0; start < rolls.length; start++) {
+    let phase = start
+    const stats = levelStats(initial, 18 * 52, () => rolls[phase++ % rolls.length], modulus)
+    for (let i = 0; i < 6; i++) {
+      if (stats[i] === value - 1) lost[i]++
+      else if (stats[i] === value + 1) gained[i]++
+      else assert.equal(stats[i], value)
     }
-    assert.equal(lost, expectedLosses)
-    assert.equal(skipped, 16384)
   }
+  return { lost, gained }
+}
+
+test('all six attributes gain, lose or stay unchanged at age 18', () => {
+  assert.deepEqual(outcomes(10, 130), {
+    lost: [22336, 23248, 24240, 24304, 24192, 23872],
+    gained: [26816, 26000, 25232, 25136, 25728, 26272]
+  })
+  assert.deepEqual(outcomes(10, 255), {
+    lost: [6960, 6832, 7776, 7424, 7200, 7344],
+    gained: [42192, 42528, 42640, 42800, 42432, 42944]
+  })
+})
+
+test('all six capped attributes retain protection and never exceed 18', () => {
+  const gained = Array(6).fill(0)
+  assert.deepEqual(outcomes(18, 130), { lost: [3888, 3904, 4112, 4032, 4160, 3744], gained })
+  assert.deepEqual(outcomes(18, 255), { lost: [1232, 1136, 1344, 1328, 1296, 1296], gained })
 })
 
 const path = 'Game Executables/WIZ1.DSK'

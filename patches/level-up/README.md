@@ -1,8 +1,8 @@
 # Level-up stat loss fix v0.1
 
-In the [age 18 experiment](../../docs/level-up.md), the chance of losing
-one point from a stat below 18 dropped from 34.08% to 10.62%. Age-related
-losses remain possible. Earlier losses are unchanged.
+In the [age 18 experiment](../../docs/level-up.md), all six attributes
+started at 10. Their individual loss rates fell from 34.08–37.08% to
+10.42–11.87%. Age-related losses remain possible. Earlier losses are unchanged.
 
 ## Apply or undo
 
