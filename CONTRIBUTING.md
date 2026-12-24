@@ -22,7 +22,9 @@ tests/patch-example.test.mjs
 ```
 
 Confirm the target build and expected bytes before writing. Write to a new
-folder, reject mixed or already-patched inputs and keep progress on undo.
+folder by default, reject mixed or already-patched inputs and keep progress
+on undo. An explicit in-place option must verify fresh backups before
+changing any game files. Test failure recovery on disposable copies.
 Document interactions with earlier patches. Add the fix to the root README.
 
 ## Test and review

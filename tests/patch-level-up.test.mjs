@@ -1,10 +1,66 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { roster, slotOffset } from '../src/roster.mjs'
 import { decode, segments } from '../src/pcode.mjs'
 import { levelStats, generator } from '../src/level-up.mjs'
-import { patchPair } from '../patches/level-up/patch-level-up.mjs'
+import { copyGameFolder, main, patchPair } from '../patches/level-up/patch-level-up.mjs'
+
+function testFolders(t) {
+  const root = mkdtempSync(join(tmpdir(), 'wiz1-test-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const source = join(root, 'Game Files')
+  mkdirSync(source)
+  return { source, fixed: join(root, 'Fixed'), restored: join(root, 'Restored') }
+}
+
+test('apply and undo keep extra launchers, configs, backups and empty folders', t => {
+  const { source, fixed, restored } = testFolders(t)
+  mkdirSync(join(source, 'DOSBox', 'empty'), { recursive: true })
+  const extras = new Map([
+    ['Launch Wizardry.bat', Buffer.from('@echo off\r\n')],
+    ['DOSBox/custom.conf', Buffer.from('[autoexec]\r\n')],
+    ['DOSBox/SAVE1.DSK', Buffer.from([255, 1, 0])],
+    ['.hidden', Buffer.alloc(0)],
+    ['SAVE1 - Copy.DSK', Buffer.from([0, 1, 2])]
+  ])
+  for (const [file, data] of extras) writeFileSync(join(source, file), data)
+  writeFileSync(join(source, 'SAVE1.DSK'), 'original')
+  copyGameFolder(source, fixed, new Map([['SAVE1.DSK', Buffer.from('patched')]]))
+  writeFileSync(join(fixed, 'new.bat'), 'added during play')
+  copyGameFolder(fixed, restored, new Map([['SAVE1.DSK', Buffer.from('restored')]]))
+  for (const [folder, state] of [[source, 'original'], [fixed, 'patched'], [restored, 'restored']]) {
+    assert.equal(readFileSync(join(folder, 'SAVE1.DSK'), 'utf8'), state)
+    assert.ok(existsSync(join(folder, 'DOSBox', 'empty')))
+    for (const [file, data] of extras) assert.deepEqual(readFileSync(join(folder, file)), data)
+  }
+  assert.equal(readFileSync(join(restored, 'new.bat'), 'utf8'), 'added during play')
+})
+
+test('reject existing destinations and paths inside the source', t => {
+  const { source, fixed } = testFolders(t)
+  mkdirSync(fixed)
+  writeFileSync(join(fixed, 'SAVE1.DSK'), 'newer save')
+  assert.throws(() => copyGameFolder(source, fixed), { code: 'EEXIST' })
+  assert.equal(readFileSync(join(fixed, 'SAVE1.DSK'), 'utf8'), 'newer save')
+  assert.throws(() => copyGameFolder(source, join(source, 'new', 'game')), /outside/)
+  assert.ok(!existsSync(join(source, 'new')))
+})
+
+test('refuse directory links before copying or following them', t => {
+  const { source, fixed, restored } = testFolders(t)
+  mkdirSync(restored)
+  try {
+    symlinkSync(restored, join(source, 'link'), 'junction')
+  } catch (error) {
+    if (error.code === 'EPERM') return t.skip('Creating links requires permission here')
+    throw error
+  }
+  assert.throws(() => copyGameFolder(source, fixed), /link or special file/)
+  assert.ok(!existsSync(fixed))
+})
 
 test('matching the age operand alone cannot authorize an unknown disk', () => {
   const base = Buffer.alloc(327680)
@@ -63,6 +119,67 @@ test('all six capped attributes retain protection and never exceed 18', () => {
 const path = 'Game Executables/WIZ1.DSK'
 const savePath = 'Game Executables/SAVE1.DSK'
 const noPair = !existsSync(path) || !existsSync(savePath)
+
+test('in-place mode requires one explicit folder and rejects ambiguous arguments', () => {
+  for (const args of [[], ['game', 'other'], ['--in-place', 'game'], ['--unod', 'game']]) {
+    assert.throws(() => main(['--in-place', ...args]), /Usage/)
+  }
+})
+
+const noGame = noPair || !existsSync('Game Executables/WIZ1.COM')
+function gameCopy(t) {
+  const { source } = testFolders(t)
+  for (const name of ['WIZ1.COM', 'WIZ1.DSK', 'SAVE1.DSK']) {
+    fs.copyFileSync(join('Game Executables', name), join(source, name))
+  }
+  writeFileSync(join(source, 'run.bat'), 'wiz1')
+  return source
+}
+const readPair = dir => ['WIZ1.DSK', 'SAVE1.DSK'].map(name => readFileSync(join(dir, name)))
+
+test('in-place apply and undo back up both current disks and keep progress', { skip: noGame }, t => {
+  const source = gameCopy(t)
+  const original = readPair(source)
+  const backup = main(['--in-place', source])
+  assert.deepEqual(readPair(backup), original)
+  const patched = readPair(source)
+  assert.deepEqual(patched, patchPair(...original))
+  assert.throws(() => main(['--in-place', source]), /Unexpected age roll/)
+  patched[1][slotOffset(0) + 0x7c] ^= 1
+  writeFileSync(join(source, 'SAVE1.DSK'), patched[1])
+  const secondBackup = main(['--undo', '--in-place', source])
+  assert.notEqual(backup, secondBackup)
+  assert.deepEqual(readPair(backup), original)
+  assert.deepEqual(readPair(secondBackup), patched)
+  assert.deepEqual(readPair(source), patchPair(...patched, true))
+  assert.equal(readFileSync(join(source, 'run.bat'), 'utf8'), 'wiz1')
+})
+
+test('backup failure prevents any in-place patch writes', { skip: noGame }, t => {
+  const source = gameCopy(t)
+  const original = readPair(source)
+  t.mock.method(fs, 'writeFileSync', function (file, bytes, options) {
+    if (file.endsWith('SAVE1.DSK')) throw Error('Simulated backup failure')
+    return writeFileSync(file, bytes, options)
+  })
+  assert.throws(() => main(['--in-place', source]), /Simulated backup failure/)
+  assert.deepEqual(readPair(source), original)
+})
+
+test('second disk write failure rolls back the first disk', { skip: noGame }, t => {
+  const source = gameCopy(t)
+  const original = readPair(source)
+  const write = fs.writeSync
+  let count = 0
+  t.mock.method(fs, 'writeSync', function (fd, bytes, ...args) {
+    if (args[1] === 1 && ++count === 2) throw Error('Simulated second disk failure')
+    return write(fd, bytes, ...args)
+  })
+  assert.throws(() => main(['--in-place', source]), /Simulated second disk failure/)
+  assert.equal(count, 3)
+  assert.deepEqual(readPair(source), original)
+})
+
 test('patch is confined to CASTLE 37 and can be undone after play', { skip: noPair }, () => {
   const disk = readFileSync(path)
   const save = readFileSync(savePath)

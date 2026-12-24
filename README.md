@@ -12,7 +12,7 @@ and [disk layout and research plan](docs/disk-layout.md).
 
 | Fix | Scope | Instructions |
 | --- | --- | --- |
-| [Level-up stat loss v0.1](patches/level-up/) | Correct the age roll in CASTLE 37. Other uses of the random generator stay unchanged. | [Apply and undo](patches/level-up/level-up-readme.txt) |
+| [Level-up stat loss v0.2](patches/level-up/) | Correct the age roll in CASTLE 37. Other uses of the random generator stay unchanged. | [Download ZIP](https://github.com/rbennett00/wiz1/releases/download/v0.2/wiz1-level-up-v0.2.zip) · [Apply and undo](patches/level-up/#apply-or-undo) |
 
 ## Project layout
 

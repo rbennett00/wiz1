@@ -1,4 +1,4 @@
-# Level-up stat loss fix v0.1
+# Level-up stat loss fix v0.2
 
 In the [age 18 experiment](../../docs/level-up.md), all six attributes
 started at 10. Their individual loss rates fell from 34.08–37.08% to
@@ -6,48 +6,53 @@ started at 10. Their individual loss rates fell from 34.08–37.08% to
 
 ## Apply or undo
 
-These steps are for the MS-DOS game on Windows. You'll need [Node.js](https://nodejs.org/) 22 or later and your own IBM PC copy of Wizardry I. The patcher creates a new playable copy and leaves the files you give it unchanged.
+These Windows instructions are for the IBM PC version of Wizardry I. Install [Node.js](https://nodejs.org/) 22 or later. Close the game and DOSBox before applying or undoing the fix.
 
-### Set up once
+### Keep using your usual launcher (recommended for eXoDOS)
 
-1. Close the game and your DOS emulator. Back up your save (`SAVE1.DSK`).
-2. Create a folder called `Wizardry Patch` on your desktop. Copy your game folder into it and rename the copied folder `Wiz1-1`. Open `Wiz1-1` and check that you can see `WIZ1.COM`, `WIZ1.DSK` and your existing `SAVE1.DSK` together.
-3. Open [patch-level-up.mjs](https://github.com/rbennett00/wiz1/blob/main/patches/level-up/patch-level-up.mjs) on GitHub. Click **Download raw file** and put the downloaded file in `Wizardry Patch`, beside the `Wiz1-1` folder.
+1. Find the folder containing `WIZ1.COM`, `WIZ1.DSK` and the `SAVE1.DSK` you want to keep. In eXoDOS this is usually `eXo\eXoDOS\wizar1`. The separate `!dos\wizar1` folder holds the launcher.
+2. Open [patch-level-up.mjs](https://github.com/rbennett00/wiz1/blob/main/patches/level-up/patch-level-up.mjs) on GitHub. Click **Download raw file** and put the file in the same folder as `WIZ1.COM`.
+3. In File Explorer, open that game folder. Click the address bar, type `powershell` and press Enter.
+4. Paste this command into PowerShell and press Enter. Include the final dot. It means “this folder.”
 
-Your folder should look like this.
+   ```powershell
+   node .\patch-level-up.mjs --in-place .
+   ```
 
-```text
-Wizardry Patch
-├── patch-level-up.mjs
-└── Wiz1-1
-    ├── WIZ1.COM
-    ├── WIZ1.DSK
-    └── SAVE1.DSK
+5. Wait for **Patched and verified in place**. Start the game the way you always have. Your launcher and DOSBox settings stay unchanged.
+
+**To undo and keep your progress**, close the game and DOSBox. Open PowerShell in the same game folder and run the following command. Wait for **Restored and verified in place** before playing.
+
+```powershell
+node .\patch-level-up.mjs --undo --in-place .
 ```
 
-Other game files are fine. Leave `WizFixed` and `WizRestored` for the patcher to create. It stops if the destination folder already exists, even if it's empty.
+**Backups.** Each command saves and verifies both disks in a new folder beside the game folder, such as `wizar1-backup-…`. PowerShell prints the exact location. Keep that folder. Undo changes the rule for future level-ups and keeps your current characters. Restoring an old backup would also roll back your progress.
 
-### Apply the fix
+If you played in a separate patched folder, its save is independent. The patcher uses only the save in the folder you choose. It cannot merge saves.
 
-1. In File Explorer, open **Wizardry Patch**. Click the address bar, type `powershell` and press Enter.
-2. Paste this command into PowerShell and press Enter.
+<details>
+<summary>Alternative — create a separate playable copy</summary>
+
+Use this option if you can start the game directly from a different folder. A launcher configured to open the original folder will still open it.
+
+1. Close the game and DOSBox. Create a folder called `Wizardry Patch` on your desktop. Put `patch-level-up.mjs` there and copy your game folder beside it. Rename the copied game folder `Wiz1-1`.
+2. Open PowerShell in **Wizardry Patch**. Leave `WizFixed` and `WizRestored` for the patcher to create.
+3. Run the following command, then start the game from **WizFixed**.
 
    ```powershell
    node .\patch-level-up.mjs .\Wiz1-1 .\WizFixed
    ```
 
-3. Wait for **Patched and verified**. In your usual DOS emulator, run `WIZ1.COM` from **Wizardry Patch\WizFixed**. Keep playing from this folder so your progress stays in one place.
-
-### Undo the fix and keep your progress
-
-1. Close the game and emulator. Back up the latest `SAVE1.DSK` from **WizFixed**.
-2. Open PowerShell in **Wizardry Patch** again, just as you did above. Run this command.
+4. To undo, close the game and DOSBox. From **Wizardry Patch**, run the following command, then play from **WizRestored**.
 
    ```powershell
    node .\patch-level-up.mjs --undo .\WizFixed .\WizRestored
    ```
 
-3. Wait for **Restored and verified**. From now on, run `WIZ1.COM` from **Wizardry Patch\WizRestored**. Your characters keep their current stats and progress. Future level-ups use the original rule.
+Both commands copy every regular file and subfolder, including DOSBox settings, launchers and backup saves. The destination must be new and outside the source. Copying stops if the game folder contains a symbolic link, junction or special file.
+
+</details>
 
 ## Implementation
 
@@ -65,8 +70,14 @@ at age 128 every roll that passes the initial gate enters the loss branch.
 The shared generator still has correlations. Changing which branches fire
 can also change how many draws occur before the next game event.
 
-The patcher edits the primary SYSTEM.PASCAL in **copies** of both disk
-images. The save's other data, including a second occurrence of this
+The patcher edits the primary SYSTEM.PASCAL on both disk images.
+In-place mode requires two regular, unlinked disk files. It opens both
+for writing, verifies fresh backups and rechecks the inputs before writing
+one byte per disk. It attempts to reverse a failed update. A power loss
+can interrupt the two writes. In that case, close DOSBox and restore
+both files from the verified backup made immediately before that run.
+
+The save's other data, including a second occurrence of this
 procedure in the ZOT region, stays byte-identical. It checks the loader
 and base disk by SHA-256 and compares the save's code and interpreter with
 the base. The patched base SHA-256 is
@@ -78,7 +89,7 @@ See the [player instructions](level-up-readme.txt) for rollback.
 Run `node --test` for the [regression tests](../../tests/patch-level-up.test.mjs)
 and `node tools/level-up.mjs` to reproduce the loss rates with your local disk.
 Package the two player files in PowerShell with
-`./tools/package-patch.ps1 level-up 0.1`. Keep the playable folder private.
+`./tools/package-patch.ps1 level-up 0.2`. Keep the playable folder private.
 
 `node tools/calls.mjs WIZARDRY.34` shows 134 direct call sites across
 15 segments. The narrow patch leaves all these calls and the shared
